@@ -1,7 +1,7 @@
 # Proxy Extractor 使用说明
 
 > WebUI「代理提取」页的使用说明：基于本机已运行的 Easy Proxies，按地区、模式、格式和数量提取代理入口，便于复制或下载。
-> 相关文档：[AI_PROXY_ACCESS](AI_PROXY_ACCESS.md)（AI 获取方式）、[EXTERNAL_SDK](EXTERNAL_SDK.md)（SDK 接入）、[README](README_ZH.md)。
+> 相关文档：[自动化取代理](AI_PROXY_ACCESS.md)、[TypeScript SDK](sdk/typescript/README.md)、[Python SDK](sdk/python/README.md)、[项目总览](README_ZH.md)。
 
 ## 功能概览
 

@@ -343,7 +343,7 @@ Features:
 - **Settings**: All configuration options editable from the browser, changes persist to `config.yaml`
 
 When `management.password` is empty and no `api_keys` are configured, authentication is bypassed.
-With `management.api_keys`, callers must send `X-API-Key` (or a WebUI session). `role: read` is read-only; `role: admin` is full management.
+For automation, send a configured API key in `X-API-Key` or `Authorization: Bearer <key>`. A WebUI session also works. Use `role: read` for status and masked extraction. When authentication is enabled, `GET /api/extractor?reveal=true` requires an `admin` key or WebUI session. Keep the management API on a private network and use TLS for access from another machine.
 
 ## Management API
 
@@ -352,6 +352,7 @@ With `management.api_keys`, callers must send `X-API-Key` (or a WebUI session). 
 | `/api/auth` | POST | Login with password |
 | `/api/settings` | GET, PUT | Read/update settings |
 | `/api/nodes` | GET | List all nodes with status |
+| `/api/extractor` | GET | Extract proxy endpoints, with credentials masked by default |
 | `/api/nodes/{tag}/probe` | POST | Test node connectivity |
 | `/api/nodes/{tag}/blacklist` | POST | Manually blacklist a node |
 | `/api/nodes/{tag}/release` | POST | Release node from blacklist |
@@ -415,8 +416,7 @@ services:
 - [PROXY_EXTRACTOR.md](PROXY_EXTRACTOR.md) — proxy extractor page and export formats
 - [CF_SCORE.md](CF_SCORE.md) — Cloudflare compatibility scoring
 - [IP_REPUTATION.md](IP_REPUTATION.md) — IP reputation checks
-- [EXTERNAL_SDK.md](EXTERNAL_SDK.md) — TypeScript / Python SDK guide
-- [WEB_UI_ARCHITECTURE.md](WEB_UI_ARCHITECTURE.md) — WebUI architecture
+- SDKs for [TypeScript](sdk/typescript/README.md) and [Python](sdk/python/README.md)
 - [docs/README.md](docs/README.md) — documentation index
 
 ## Changelog
@@ -429,6 +429,19 @@ See [CHANGELOG.md](CHANGELOG.md) for version history.
 go test ./...
 ```
 
+### React WebUI
+
+The Vite, React, and TypeScript frontend lives in `web/`. After installing its dependencies, start the Vite development server with `./epctl.sh web:dev`. Vite proxies `/api` requests to the running management API at `http://127.0.0.1:9091`.
+
+```bash
+pnpm --dir web install --frozen-lockfile
+./epctl.sh web:typecheck
+./epctl.sh web:build
+./epctl.sh service:build
+```
+
+Build the frontend before building the Go binary so it embeds `internal/monitor/assets/dist/`. A binary built without those assets serves the legacy page in `internal/monitor/assets/index.html`. After rebuilding, restart the local service when ready to load the new binary. Keep proxy credentials, subscription URLs, and API keys out of frontend logs and examples.
+
 ## Star History
 
 [![Star History Chart](https://api.star-history.com/svg?repos=jasonwong1991/easy_proxies&type=Date)](https://star-history.com/#jasonwong1991/easy_proxies&Date)
@@ -436,43 +449,3 @@ go test ./...
 ## License
 
 MIT License
-
-## React WebUI
-
-新 WebUI 位于 `web/`，使用 Vite + React + TypeScript。构建产物输出到 `internal/monitor/assets/dist/`，Go 管理服务会优先服务 dist；如果 dist 不存在，则回退到 legacy WebUI。
-
-常用命令：
-
-```bash
-./epctl.sh service:start
-./epctl.sh service:status
-./epctl.sh web:dev
-./epctl.sh web:typecheck
-./epctl.sh web:build
-./epctl.sh restart
-```
-
-主要页面：
-
-- `代理提取`：按地区、协议格式和数量提取代理。
-- `节点总览`：展示全部节点，支持地区、可用性、延迟筛选和排序。
-- `待确认节点`：确认地区归属，减少错误路由与池污染。
-- `节点配置`：维护节点配置条目与重载相关操作。
-- `节点质量`：自动加载 CF/IP 信誉缓存；全量扫描和失败重试通过后台任务执行，结果服务端分页返回，避免 6000+ 节点时阻塞页面；也可通过 `quality_check` 配置定时刷新质量缓存。
-- `运行状态`：展示节点状态、实时流量和可切换时间尺度的带宽图。
-- `日志诊断`：查看实时日志和运行摘要。
-- `API Key`：签发、启停和轮换访问凭证。
-- `系统设置`：维护配置并写回 `config.yaml`。
-
-详细说明见 [WEB_UI_ARCHITECTURE.md](WEB_UI_ARCHITECTURE.md)。
-
-## Verify Zo Computer API Token
-
-Use the standalone Node.js script to verify that a Zo Computer API access token can call `POST https://api.zo.computer/zo/ask`.
-
-```bash
-export ZO_API_TOKEN="zo_sk_xxx"
-node verify_zo_token.mjs
-```
-
-The script reads the token from `ZO_API_TOKEN` and never prints the token.

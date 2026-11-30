@@ -173,6 +173,7 @@ curl -x http://user-jp:pass@127.0.0.1:1221 http://example.com
 - `POST /api/auth`
 - `GET|PUT /api/settings`
 - `GET /api/nodes`
+- `GET /api/extractor`（提取代理入口，默认脱敏）
 - `POST /api/nodes/{tag}/probe`
 - `POST /api/nodes/{tag}/release`
 - `POST /api/nodes/{tag}/blacklist`
@@ -193,7 +194,7 @@ curl -x http://user-jp:pass@127.0.0.1:1221 http://example.com
 - `POST /api/reload`
 
 `management.password` 为空且未配置 `api_keys` 时，Web/API 不要求登录。
-配置了 `management.api_keys` 后，请求需带 `X-API-Key` 或 session；`role=read` 只读，`role=admin` 完整管理。
+自动化程序可通过 `X-API-Key` 或 `Authorization: Bearer <key>` 发送已配置的 API Key，也可使用 WebUI 会话。查状态和脱敏提取用 `role: read`；启用鉴权后，`GET /api/extractor?reveal=true` 需要 `admin` Key 或 WebUI 会话。管理端宜留在私有网络，跨机器访问时使用 TLS。
 
 ## 重要运行说明
 
@@ -226,8 +227,7 @@ curl -x http://user-jp:pass@127.0.0.1:1221 http://example.com
 - [PROXY_EXTRACTOR.md](PROXY_EXTRACTOR.md) — 代理提取页与导出格式
 - [CF_SCORE.md](CF_SCORE.md) — Cloudflare 兼容性评分
 - [IP_REPUTATION.md](IP_REPUTATION.md) — IP 信誉检查
-- [EXTERNAL_SDK.md](EXTERNAL_SDK.md) — TypeScript / Python SDK 接入
-- [WEB_UI_ARCHITECTURE.md](WEB_UI_ARCHITECTURE.md) — WebUI 架构
+- SDK 接入：[TypeScript](sdk/typescript/README.md) / [Python](sdk/python/README.md)
 - [docs/README.md](docs/README.md) — 文档索引
 
 ## 更新日志
@@ -239,6 +239,17 @@ curl -x http://user-jp:pass@127.0.0.1:1221 http://example.com
 ```bash
 go test ./...
 ```
+
+React WebUI 位于 `web/`，使用 Vite、React 和 TypeScript。安装依赖后可用 `./epctl.sh web:dev` 启动开发服务器；Vite 会将 `/api` 转发到正在运行的 `http://127.0.0.1:9091` 管理端。
+
+```bash
+pnpm --dir web install --frozen-lockfile
+./epctl.sh web:typecheck
+./epctl.sh web:build
+./epctl.sh service:build
+```
+
+先构建前端再构建 Go 二进制，才能嵌入 `internal/monitor/assets/dist/`。未嵌入该目录的二进制会回退到 `internal/monitor/assets/index.html`。构建完成后，重启本地服务才会加载新二进制。前端日志和文档示例不要输出真实代理凭据、订阅 URL 或 API Key。
 
 ## Star History
 

@@ -4,9 +4,13 @@ Lightweight SDK for other projects to fetch and test proxies from a running Easy
 
 ## Install
 
-This package is currently stored in-repo:
+Use Node.js 18 or later. Build the SDK from this repository before installing it in another project:
 
 ```bash
+cd /path/to/easy_proxies/sdk/typescript
+npm ci
+npm run build
+# Then, from the consuming project:
 npm install /path/to/easy_proxies/sdk/typescript
 ```
 
@@ -23,21 +27,12 @@ const proxies = await client.getProxyUrls({
   region: 'jp',
   mode: 'multi-port',
   count: 5,
-  reveal: true,
 })
 
-console.log(proxies[0])
+console.log(`Found ${proxies.length} proxy entries`)
 ```
 
-Use with `fetch`:
-
-```ts
-const [proxy] = await client.getProxyUrls({ region: 'us', mode: 'pool', reveal: true })
-
-// Most HTTP clients need their own proxy-agent package. This SDK only returns
-// proxy endpoints and does not force a specific HTTP stack.
-console.log(`Use proxy: ${proxy}`)
-```
+Results are masked by default. To make requests through a returned endpoint, configure proxy support in your HTTP client. If the proxy requires authentication, use `reveal: true` with the appropriate management credential and keep the returned URL out of logs.
 
 ## Structured Entries
 
@@ -46,11 +41,10 @@ const entries = await client.getProxyEntries({
   region: 'hk',
   mode: 'multi-port',
   count: 10,
-  reveal: true,
 })
 
 for (const entry of entries) {
-  console.log(entry.node_name, entry.url)
+  console.log(entry.node_name)
 }
 ```
 
@@ -79,7 +73,22 @@ await client.checkReputation({
 })
 ```
 
-## Password-Protected WebUI
+## Management Authentication
+
+For automation, pass a configured `management.api_keys` key. No login call is needed:
+
+```ts
+const client = new EasyProxiesClient({
+  baseUrl: 'http://127.0.0.1:9091',
+  apiKey: process.env.EASY_PROXIES_API_KEY,
+})
+
+const nodes = await client.getNodes()
+```
+
+Use a `read` key for node status and masked proxy extraction. With authentication enabled, revealing proxy credentials or triggering a scan requires an `admin` key or WebUI session.
+
+### Password-Protected WebUI
 
 If `management.password` is configured:
 

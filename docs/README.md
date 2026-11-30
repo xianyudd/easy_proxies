@@ -11,13 +11,16 @@
 | [PROXY_EXTRACTOR.md](../PROXY_EXTRACTOR.md) | Proxy Extractor 使用说明 |
 | [CF_SCORE.md](../CF_SCORE.md) | Cloudflare 评分机制 |
 | [IP_REPUTATION.md](../IP_REPUTATION.md) | IP 信誉检查 |
-| [EXTERNAL_SDK.md](../EXTERNAL_SDK.md) | 外部 SDK 接入 |
-| [WEB_UI_ARCHITECTURE.md](../WEB_UI_ARCHITECTURE.md) | WebUI 架构说明 |
+| [TypeScript SDK](../sdk/typescript/README.md) / [Python SDK](../sdk/python/README.md) | 安装、鉴权和 API 示例 |
+| [WebUI 开发](../README_ZH.md#开发验证) | 前端开发代理、构建与嵌入 |
 
-## docs/
+## 设计与验证
 
 | 文档 | 说明 |
 | --- | --- |
-| [testing/startup-reload-order.tdd.md](testing/startup-reload-order.tdd.md) | 启动/配置重载时序修复的 TDD 证据 |
+| [命名本地节点源](specs/local-node-sources.md) | 本地源导入、草稿与应用、跨来源去重的设计 |
+| [命名本地节点源验证](testing/local-node-sources.tdd.md) | 回归、覆盖率与隔离运行记录 |
+| [启动与重载时序验证](testing/startup-reload-order.tdd.md) | 启动、重载及端口搬移的回归证据 |
+| [订阅归属验证](testing/subscription-names.tdd.md) | 订阅名称识别、缓存回退与节点搜索的验证记录 |
 
 > 业务设计文档（free-proxy 源方案、分级规则、订阅刷新等）与运维看板存放在**私有仓库**（`easy-proxies-ops`），不随本仓库分发。
