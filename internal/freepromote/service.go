@@ -254,7 +254,9 @@ func sleepContext(ctx context.Context, d time.Duration) bool {
 	}
 }
 
-// RunOnce executes a single promote cycle (select → prune → promote → reload → quality → demote).
+// RunOnce optionally demotes stale promotions before selecting replacements.
+// It attempts to roll back new promotions if reloading fails. After a successful
+// reload it runs any configured quality checks and can demote nodes that fail.
 func (s *Service) RunOnce(ctx context.Context) (retErr error) {
 	if s == nil || s.nodes == nil || s.snaps == nil {
 		return nil
@@ -585,7 +587,8 @@ var lookupExitIPRegion = func(ip string) geoip.RegionInfo {
 	return geoip.RegionInfo{}
 }
 
-// SetExitIPRegionLookup installs a GeoIP exit-IP resolver used when CFLoc is empty.
+// SetExitIPRegionLookup installs the resolver used when CFLoc is empty or other.
+// Passing nil resets the resolver to a no-op.
 func SetExitIPRegionLookup(fn func(ip string) geoip.RegionInfo) {
 	if fn == nil {
 		lookupExitIPRegion = func(ip string) geoip.RegionInfo { return geoip.RegionInfo{} }

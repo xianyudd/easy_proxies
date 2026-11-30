@@ -13,10 +13,10 @@ func RegionOrder() []string {
 	return geoip.AndroidCompatibleRegionOrder()
 }
 
-// RegionPorts resolves Android proxy ports while avoiding already assigned
-// multi-port node ports. Explicit region_ports are preferred, but if an
-// explicit/default port is already occupied by a node or another Android region
-// the resolver advances to the next free TCP port.
+// RegionPorts assigns ports in RegionOrder, avoiding configured node ports and
+// earlier region assignments. A nonzero region_ports override sets the starting
+// point for that region; it does not reserve a port ahead of earlier regions.
+// Availability is checked against the supplied ports, not the OS.
 func RegionPorts(cfg config.AndroidProxyConfig, nodes []config.NodeConfig) map[string]uint16 {
 	return RegionPortsAvoiding(cfg, nodePortList(nodes))
 }

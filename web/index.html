@@ -18,8 +18,8 @@
       })()
     </script>
     <style>
-      /* Inline pre-boot: the bundle is ~1.2MB, so #root stays empty for a
-         moment on reload. Mirrors .ep-boot in globals.css. */
+      /* Show a loading indicator while the app bundle loads and #root is empty.
+         Keep it visually consistent with .ep-boot in globals.css. */
       html[data-theme='dark'] { background: #101113; color-scheme: dark }
       html[data-theme='light'] { background: #f7f8fa; color-scheme: light }
       #ep-preboot {

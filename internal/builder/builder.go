@@ -920,7 +920,7 @@ func buildShadowsocksOptions(u *url.URL) (option.ShadowsocksOutboundOptions, err
 		return option.ShadowsocksOutboundOptions{}, err
 	}
 
-	// Decode userinfo (base64 encoded method:password)
+	// Decode the base64-encoded cipher and credential from userinfo.
 	userInfo := u.User.String()
 	decoded, err := base64.RawURLEncoding.DecodeString(userInfo)
 	if err != nil {

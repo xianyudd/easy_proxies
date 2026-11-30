@@ -96,9 +96,8 @@ func (f FilterConfig) LoadLimit(remaining int) int {
 }
 
 // SelectProbeCandidates returns the candidate subset to probe. A non-positive
-// maxProbeCandidates keeps the full source. When capped, candidates are sampled
-// deterministically across the whole source instead of taking only the head, so
-// very large lists do not let one stale prefix hide later usable entries.
+// cap keeps the full source; a cap of one keeps the first entry. Larger caps
+// sample deterministically across the source to avoid probing only a stale prefix.
 func SelectProbeCandidates(nodes []Node, maxProbeCandidates int) []Node {
 	if maxProbeCandidates <= 0 || len(nodes) <= maxProbeCandidates {
 		return nodes

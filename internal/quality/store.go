@@ -212,7 +212,8 @@ func (s *Store) AddResult(jobID string, result Result) error {
 	return nil
 }
 
-// ListResults returns a deterministic page of results for a job.
+// ListResults returns a deterministic page of results for a job. While the job
+// is queued or running, unchecked targets appear as pending rows.
 func (s *Store) ListResults(jobID string, q ResultQuery) PagedResults {
 	page, pageSize := normalizePage(q.Page, q.PageSize)
 	if s == nil {

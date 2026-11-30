@@ -145,8 +145,8 @@ type Manager struct {
 	// simply add up (three overlapping sweeps at startup meant 3x the cap).
 	probeSem     chan struct{}
 	probeWorkers int
-	// firstSweepDone closes once the boot sweep finishes, so callers that share
-	// the upstream path can hold off until the startup burst is over.
+	// firstSweepDone lets the upstream health loop wait for the first completed
+	// sweep that found registered nodes.
 	firstSweepDone chan struct{}
 	firstSweepOnce sync.Once
 }
@@ -243,12 +243,12 @@ func (m *Manager) StartPeriodicHealthCheck(interval, timeout time.Duration) {
 	}
 }
 
-// ProbeAllNow triggers a one-time health check on all nodes (e.g. after reload).
+// ProbeAllNow runs a one-time health sweep without the recent-success shortcut.
+// Blacklist and quarantine rules can still suppress individual probes.
 func (m *Manager) ProbeAllNow(timeout time.Duration) {
 	m.probeAllNodes(timeout)
 }
 
-// probeAllNodes checks every registered node, skipping nothing that can be probed.
 func (m *Manager) probeAllNodes(timeout time.Duration) {
 	m.sweep(timeout, false)
 }
@@ -263,8 +263,8 @@ func (m *Manager) SweepInProgress() bool {
 	return m.sweeps.Load() > 0
 }
 
-// FirstSweepDone is closed once the boot sweep has finished. It never closes
-// when health checking is disabled, so callers must pair it with a deadline.
+// FirstSweepDone returns a channel that closes after the first completed sweep
+// with registered nodes. Use a deadline in case no such sweep runs.
 func (m *Manager) FirstSweepDone() <-chan struct{} {
 	if m == nil {
 		return nil
@@ -654,15 +654,14 @@ func (m *Manager) DestinationForProbe() (M.Socksaddr, bool) {
 	return m.probeDst, true
 }
 
-// Snapshot returns a sorted copy of current node states.
-// If onlyAvailable is true, only returns nodes that passed initial health check.
+// Snapshot returns a sorted copy of all current node states.
 func (m *Manager) Snapshot() []Snapshot {
 	return m.SnapshotFiltered(false)
 }
 
 // SnapshotFiltered returns a sorted copy of current node states.
-// If onlyAvailable is true, only returns nodes that passed initial health check.
-// Nodes that haven't been checked yet are also included (they will be checked on first use).
+// If onlyAvailable is true, it excludes blacklisted nodes and nodes that are
+// unavailable after their initial check. Unchecked, non-blacklisted nodes remain.
 func (m *Manager) SnapshotFiltered(onlyAvailable bool) []Snapshot {
 	m.mu.RLock()
 	list := make([]*entry, 0, len(m.nodes))
@@ -673,9 +672,6 @@ func (m *Manager) SnapshotFiltered(onlyAvailable bool) []Snapshot {
 	snapshots := make([]Snapshot, 0, len(list))
 	for _, e := range list {
 		snap := e.snapshot()
-		// 如果只要可用节点：
-		// - 跳过已完成检查但不可用的节点
-		// - 保留未完成检查的节点（它们会在首次使用时被检查）
 		if onlyAvailable && ((snap.InitialCheckDone && !snap.Available) || snap.Blacklisted) {
 			continue
 		}

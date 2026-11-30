@@ -152,8 +152,8 @@ export async function probeAllNodes(
     for (const part of parts) handleEvent(part)
   }
   if (buf.trim()) handleEvent(buf)
-  // No complete event means the stream died mid-probe; reporting the zeroed
-  // summary would render an aborted run as a successful run over zero nodes.
+  // A clean EOF without a complete event is still an incomplete run. A truly
+  // empty pool sends a complete event with zero counts.
   if (!summary) throw new ApiError(`${path} 测速流中断，未收到完成事件`, res.status, '', path)
   return summary
 }

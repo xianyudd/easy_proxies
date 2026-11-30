@@ -62,7 +62,7 @@ function regionLabel(region?: string) {
   const code = String(region || 'other').toLowerCase()
   if (REGION_SHORT[code]) return REGION_SHORT[code]
   const full = regionMeta(code).label || code.toUpperCase()
-  // Fallback: first 2–4 chars of long ISO names, prefer code upper
+  // Use the uppercase region code when the label is too long for the list.
   if (full.length > 6) return code.toUpperCase()
   return full || '—'
 }
@@ -153,10 +153,9 @@ export function NodeOverviewPage() {
       || null
   }, [rows, selectedTag])
 
-  // Prefer first row as soft focus when nothing selected
   useEffect(() => {
     if (!selectedTag && rows[0]?.tag) {
-      // don't auto-select — keep empty until user clicks (clearer UX)
+      // Leave selection empty until the user selects a row.
     }
   }, [rows, selectedTag])
 

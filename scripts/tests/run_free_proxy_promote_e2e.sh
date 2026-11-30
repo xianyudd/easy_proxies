@@ -68,8 +68,8 @@ echo "=== free_proxy_promote E2E ===" | tee "$LOG_FILE"
 echo "ROOT=$ROOT" | tee -a "$LOG_FILE"
 date -Is | tee -a "$LOG_FILE"
 
-# Reserve free TCP ports by actually binding (ss/netlink may be unavailable).
-# Excludes known production ports.
+# Check candidate TCP ports by binding briefly; sockets are closed, so the
+# ports are not reserved. Skip the ports and ranges in BLOCKED below.
 eval "$(
   PREFERRED_POOL_PORT="$PREFERRED_POOL_PORT" \
   PREFERRED_MULTI_BASE="$PREFERRED_MULTI_BASE" \

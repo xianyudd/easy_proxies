@@ -254,7 +254,7 @@ func TestRecordFailureUsesCallerBlacklistDuration(t *testing.T) {
 }
 
 func TestEffectiveMultiportDefaults(t *testing.T) {
-	// config helper is in config package; keep a smoke via Options normalize thresholds only.
+	// This checks preservation of an explicit threshold, not the config package's defaults.
 	opts := normalizeOptions(Options{Mode: "balance", FailureThreshold: 3, BlacklistDuration: 24 * time.Hour, Members: []string{"a"}})
 	if opts.FailureThreshold != 3 {
 		t.Fatalf("threshold=%d", opts.FailureThreshold)

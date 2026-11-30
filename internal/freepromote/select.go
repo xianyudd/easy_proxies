@@ -76,8 +76,9 @@ func PromotedURISet(nodes []config.NodeConfig, prefix string) map[string]struct{
 	return out
 }
 
-// SelectCandidates picks up to batchSize free_proxy snapshots that pass filters.
-// Results are ordered by ascending latency, then by success count descending.
+// SelectCandidates picks eligible free_proxy snapshots up to the smaller of
+// BatchSize and the remaining promotion slots. It sorts by ascending latency
+// (zero last), then descending success count, then URI.
 func SelectCandidates(snaps []Snapshot, nodes []config.NodeConfig, cfg config.FreeProxyPromoteConfig) []Candidate {
 	cfg = cfg.Normalized()
 	promoted := CountPromoted(nodes, cfg.NamePrefix)

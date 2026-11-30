@@ -241,8 +241,8 @@ export function TrafficTrendChart() {
     ],
   }), [visiblePoints])
 
-  // A stream that is connected but idle plots a flat zero line across a
-  // few seconds of axis — say so instead of drawing an empty grid.
+  // Use an empty state when the selected window has no nonzero samples.
+  // Connection status distinguishes an idle stream from a disconnected one.
   const hasTraffic = visiblePoints.some(p => p.up > 0 || p.down > 0)
 
   return <div>

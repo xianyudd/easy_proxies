@@ -19,7 +19,7 @@ COPY --from=builder /src/easy_proxies /usr/local/bin/easy_proxies
 COPY --chown=easy:easy config.example.yaml /etc/easy_proxies/config.yaml
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh
-# Pool/Hybrid mode: 2323, Management: 9091, Multi-port/Hybrid mode: 24000-24200
+# Default pool and management ports, plus a sample multi-port range; EXPOSE does not publish them.
 EXPOSE 2323 9091 24000-24200
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]
 CMD ["--config", "/etc/easy_proxies/config.yaml"]

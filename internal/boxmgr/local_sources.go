@@ -287,8 +287,10 @@ func (m *Manager) CommitSubscriptionNodes(expected []string, nodes []config.Node
 	return nil
 }
 
-// ReloadFreeProxySources uses only the latest active settings and sources.
-// Ordinary reload does not load local_sources_draft into runtime.
+// ReloadFreeProxySources prepares free-proxy nodes outside the commit gate.
+// It rejects changes to the free-proxy sources, filter, or cache configuration.
+// Otherwise it merges the fetched nodes into the current config without
+// replacing other node sources or applying drafts.
 func (m *Manager) ReloadFreeProxySources(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err

@@ -37,7 +37,6 @@ func main() {
 		log.Fatalf("load config: %v", err)
 	}
 
-	// Setup logging based on config
 	setupLogging(cfg)
 
 	ctx, cancel := context.WithCancel(context.Background())

@@ -27,7 +27,8 @@ type ReputationRunner interface {
 	CheckReputation(ctx context.Context, target Target, expectedCountry string) Result
 }
 
-// QuickRunner runs a cheap reachability check before expensive quality checks.
+// QuickRunner checks reachability for quick jobs and gates the more expensive
+// checks in pipeline jobs.
 type QuickRunner interface {
 	CheckQuick(ctx context.Context, target Target) Result
 }

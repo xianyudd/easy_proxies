@@ -30,7 +30,8 @@ type SourceConfig struct {
 	MaxNodes      int           `yaml:"max_nodes" json:"max_nodes"`
 	MaxBytes      int64         `yaml:"max_bytes" json:"max_bytes"`
 	// DownloadProxy overrides the global download proxy for this source.
-	// If empty, the global FreeProxyDownloadProxy config or HTTPS_PROXY env is used.
+	// If empty, the provider uses the global download proxy, then the standard
+	// environment proxy rules if no global proxy is set.
 	DownloadProxy string `yaml:"download_proxy" json:"download_proxy,omitempty"`
 }
 

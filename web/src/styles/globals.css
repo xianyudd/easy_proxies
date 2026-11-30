@@ -5826,8 +5826,8 @@ body.ep-auth-screen #root {
   overflow: auto;
 }
 
-/* Diagnostics: pin the workbench to the viewport again — the terminal
-   scrolls internally instead of growing the page with every log line. */
+/* On wide screens, size the diagnostics workbench to the viewport so logs
+   scroll inside the terminal. At narrower widths, let the page grow. */
 .ep-shell .diagnostics-workbench-page {
   height: calc(100vh - var(--hd-h) - 84px);
   height: calc(100dvh - var(--hd-h) - 84px);

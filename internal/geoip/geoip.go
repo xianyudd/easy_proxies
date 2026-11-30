@@ -73,20 +73,20 @@ type Lookup struct {
 	cacheMu        sync.RWMutex
 }
 
-// EnsureDatabase checks if the GeoIP database exists, and downloads it if not
+// EnsureDatabase downloads and validates a database if the file is missing or
+// empty. It does not validate an existing nonempty regular file.
 func EnsureDatabase(dbPath string) error {
 	if dbPath == "" {
 		return nil
 	}
 
-	// Check if file already exists and is valid
 	info, err := os.Stat(dbPath)
 	if err == nil {
 		if !info.Mode().IsRegular() {
 			return fmt.Errorf("geoip database path is not a file: %s", dbPath)
 		}
 		if info.Size() > 0 {
-			return nil // File exists and has content
+			return nil
 		}
 	} else if !os.IsNotExist(err) {
 		return fmt.Errorf("stat geoip database: %w", err)

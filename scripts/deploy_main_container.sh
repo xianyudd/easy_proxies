@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Deploy current git checkout into the local Podman Quadlet main container.
+# Build from the current working tree and deploy to the local Podman main runtime.
 #
-# Flow: test → build binary → thin-layer image → tag main → restart unit → healthcheck
-# Rollback: on health failure, retag main-prev and restart again.
+# Default flow: test, build the binary and thin image, tag main, restart, check health.
+# On a health check failure, restore the previous image and attempt a restart if that image exists.
 #
 # Production (this machine):
 #   unit:  easy_proxies_main.service  (from ~/.config/containers/systemd/easy_proxies_main.container)

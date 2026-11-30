@@ -1499,9 +1499,8 @@ func (s *Server) handleNodes(w http.ResponseWriter, r *http.Request) {
 	}
 	q := r.URL.Query()
 	if !nodesPagedMode(q) {
-		// Legacy compatibility: plain /api/nodes and unknown-only query params
-		// keep the original shape and only include available/non-blacklisted
-		// nodes.
+		// Plain /api/nodes and queries with only unknown parameters keep the
+		// legacy response shape, including unchecked nodes that aren't blacklisted.
 		filtered := s.mgr.SnapshotFiltered(true)
 		allNodes := s.mgr.Snapshot()
 		regionStats, regionHealthy, sourceStats := nodeStats(allNodes)
@@ -1587,8 +1586,8 @@ func (s *Server) handleNodes(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-// redactNodeSnapshots returns a shallow copy of nodes with URI cleared when
-// revealURI is false (read-scoped callers).
+// redactNodeSnapshots clears URI and SubscriptionName on a shallow copy when
+// revealURI is false. Otherwise it returns the original slice.
 func redactNodeSnapshots(nodes []Snapshot, revealURI bool) []Snapshot {
 	if revealURI || len(nodes) == 0 {
 		return nodes
