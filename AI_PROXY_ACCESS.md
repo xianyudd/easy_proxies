@@ -1,7 +1,7 @@
 # AI 代理获取说明
 
 > 本文档给本地 AI Agent / 自动化脚本使用，目标是**稳定、安全地从 easy_proxies 获取本地代理入口**。
-> 相关文档：[PROXY_EXTRACTOR](PROXY_EXTRACTOR.md)（提取页/格式）、[EXTERNAL_SDK](EXTERNAL_SDK.md)（SDK 接入）、[README](README_ZH.md)。
+> 相关文档：[代理提取](PROXY_EXTRACTOR.md)、[TypeScript SDK](sdk/typescript/README.md)、[Python SDK](sdk/python/README.md)、[项目总览](README_ZH.md)。
 
 安全约束：
 
