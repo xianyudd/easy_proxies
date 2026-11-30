@@ -115,12 +115,12 @@ export function ExtractorPage() {
     downloadText('proxy_extractor.txt', text)
   }
 
-  // When results arrive, keep raw collapsed for string lists
+  // Reset the raw panel when there are no results, regardless of format.
   useEffect(() => {
     if (!resultCount) setRawOpen(false)
   }, [resultCount])
 
-  // Single-column flow: scroll to results after each successful run
+  // Bring the results into view after a successful run, including when the grid stacks.
   useEffect(() => {
     if (runId === 0) return
     resultRef.current?.scrollIntoView({

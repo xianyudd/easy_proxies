@@ -886,7 +886,7 @@ func (c *Config) normalize() error {
 	c.FreeProxyFilter = c.FreeProxyFilter.Normalized()
 	c.FreeProxyCache = c.FreeProxyCache.Normalized(c.filePath, hasEnabledFreeProxySource(c.FreeProxySources))
 	c.FreeProxyPromote = c.FreeProxyPromote.Normalized()
-	// Drop previously materialized runtime-only free proxy nodes before
+	// Drop previously materialized free-proxy and local-source nodes before
 	// recomposing sources. This makes repeated normalize/reload calls idempotent.
 	baseNodes := c.Nodes[:0]
 	for idx := range c.Nodes {
@@ -914,7 +914,8 @@ func (c *Config) normalize() error {
 		c.Nodes = append(c.Nodes, fileNodes...)
 	}
 
-	// Load nodes from subscriptions (highest priority - writes to nodes.txt)
+	// Append subscription nodes to inline nodes. When subscriptions are set,
+	// the nodes file is a subscription cache rather than an independent source.
 	if len(c.Subscriptions) > 0 {
 		var subNodes []NodeConfig
 		subTimeout := c.SubscriptionRefresh.Timeout
@@ -1154,7 +1155,7 @@ func (c *Config) NormalizeWithPortMap(portMap map[string]uint16) error {
 	// Source fetch/probe work is optional: commit callers already hold a
 	// prepared snapshot and must not perform network work under their gate.
 	if !c.runtimeSourcesOnly {
-		// Drop previously materialized runtime-only free proxy nodes before
+		// Drop previously materialized free-proxy and local-source nodes before
 		// recomposing sources. This makes repeated reload calls idempotent.
 		baseNodes := c.Nodes[:0]
 		for idx := range c.Nodes {
@@ -1421,8 +1422,8 @@ func LoadNodesFromFile(path string) ([]NodeConfig, error) {
 }
 
 // ShouldUseCachedSubscriptionNodes 判断本次订阅抓取结果是否需要回退到本地缓存：
-// 缓存不可用或抓取结果不差时不用；全部失败且手头有缓存时用；部分失败且抓到
-// 的少于缓存数量时用（避免一次部分刷新把节点集缩水）。空响应不算失败。
+// 缓存不可用或为空时不回退。有缓存时，若本轮没有可用节点，或有抓取失败且
+// 本轮节点数少于缓存，则沿用缓存，避免一次刷新缩小节点集。
 func ShouldUseCachedSubscriptionNodes(fetched []NodeConfig, cached []NodeConfig, cacheErr error, stats SubscriptionFetchStats) (bool, string) {
 	if cacheErr != nil || len(cached) == 0 {
 		return false, ""
@@ -1754,7 +1755,7 @@ func parseSubscriptionContent(content string) ([]NodeConfig, error) {
 	if isBase64(content) {
 		decoded, err := base64.StdEncoding.DecodeString(content)
 		if err != nil {
-			// Try URL-safe base64
+			// Retry with the standard alphabet and no padding.
 			decoded, err = base64.RawStdEncoding.DecodeString(content)
 			if err != nil {
 				// Not base64, try as plain text
@@ -1793,7 +1794,8 @@ func parseSubscriptionNodesFromContent(content string) ([]NodeConfig, error) {
 	return parseNodesFromContentWith(content, plainTextSubscriptionProxyURI)
 }
 
-// parseNodesFromContent parses nodes from plain text content (one URI per line)
+// parseNodesFromContentWith reads one URI per line, skipping blanks, comments,
+// and lines rejected by validURI.
 func parseNodesFromContentWith(content string, validURI func(string) bool) ([]NodeConfig, error) {
 	var nodes []NodeConfig
 	lines := strings.Split(content, "\n")
@@ -1897,7 +1899,8 @@ func firstNonEmptyString(values ...string) string {
 	return ""
 }
 
-// IsProxyURI checks if a string is a valid proxy URI
+// IsProxyURI reports whether s starts with a recognized proxy scheme.
+// It does not validate the rest of the URI.
 func IsProxyURI(s string) bool {
 	schemes := []string{"vmess://", "vless://", "trojan://", "ss://", "ssr://", "hysteria://", "hysteria2://", "hy2://", "tuic://", "socks5://", "socks5h://", "socks://", "http://", "https://", "anytls://"}
 	lower := strings.ToLower(s)
@@ -1909,7 +1912,6 @@ func IsProxyURI(s string) bool {
 	return false
 }
 
-// clashConfig represents a minimal Clash configuration for parsing proxies
 // flexInt handles YAML values that may be either int or quoted string.
 type flexInt int
 

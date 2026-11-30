@@ -176,8 +176,8 @@ func (c *echConfigCache) put(sni, pemBody string, ttl time.Duration) {
 	c.persist()
 }
 
-// GetOrFetch returns PEM-encoded ECH CONFIGS for sni. On cache miss it queries
-// public UDP resolvers (no upstream_proxy detour).
+// GetOrFetch returns PEM-encoded ECH CONFIGS for sni. On a cache miss it
+// queries system and public DNS resolvers without an upstream_proxy detour.
 func (c *echConfigCache) GetOrFetch(sni string) (string, error) {
 	sni = strings.ToLower(strings.TrimSpace(sni))
 	if sni == "" {
@@ -286,7 +286,7 @@ func fetchECHConfigList(sni string) ([]byte, time.Duration, error) {
 	if sni == "" {
 		return nil, 0, fmt.Errorf("empty sni")
 	}
-	// Prefer public resolvers that answer type 65; fall back to system default.
+	// Public resolvers are fallbacks if no configured resolver returns an ECH config.
 	servers := []string{
 		"1.1.1.1:53",
 		"8.8.8.8:53",

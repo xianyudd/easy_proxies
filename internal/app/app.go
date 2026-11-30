@@ -57,7 +57,8 @@ func Run(ctx context.Context, cfg *config.Config) error {
 	subMgr := subscription.New(cfg, boxMgr)
 	defer subMgr.Stop()
 
-	// Start refresh loop only if subscriptions are already configured
+	// At startup, run the refresh loop only when automatic refresh is enabled
+	// and at least one subscription is configured.
 	if cfg.SubscriptionRefresh.Enabled && len(cfg.Subscriptions) > 0 {
 		subMgr.Start()
 	}
@@ -121,14 +122,9 @@ func startFreeProxyCacheRefresh(ctx context.Context, cfg *config.Config, boxMgr 
 	filter := cfg.FreeProxyFilter.Normalized()
 	if cache.EnabledValue() && cache.AutoReloadValue() && filter.Enabled && len(cfg.FreeProxySources) > 0 {
 		go func() {
-			// 不需要再 sleep 等待启动完成：BoxManager 的重载与启动共享生命周期锁，
-			// ReloadWithPortMap 会等到启动真正完成后再执行，绝不会在实例尚未就绪时
-			// 报 "manager not started"，也不会与订阅刷新等并发重载互相覆盖。
 			fmt.Println("Starting background free proxy cache filter reload...")
-			// 端口表以 manager 的运行时端口表为准（CurrentPortMap 含重载时端口
-			// 搬移的结果）；应用启动时持有的 cfg 副本是静态端口表，搬移后不会
-			// 更新，必须改从 manager 读取，否则下一次重载会退回搬移前的原端口、
-			// 再次撞冲突。
+			// ReloadFreeProxySources 提交时使用 manager 当前的配置和端口映射，
+			// 不会用启动时的 cfg 覆盖并发提交的设置或已重新分配的端口。
 			if err := boxMgr.ReloadFreeProxySources(ctx); err != nil {
 				fmt.Fprintf(os.Stderr, "free proxy cache filter reload failed: %v\n", err)
 			}

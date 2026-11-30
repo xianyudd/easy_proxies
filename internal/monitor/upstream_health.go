@@ -354,9 +354,8 @@ func parseUpstreamHostPort(raw string) (host, port string, err error) {
 // unset. Plain HTTP avoids TLS issues and matches sing-box urltest targets.
 const defaultUpstreamProbeTarget = "http://www.gstatic.com/generate_204"
 
-// upstreamProbeTimeout bounds one probe end to end. It must exceed the
-// transport's per-stage deadlines below, otherwise the client aborts before a
-// slow-but-working chain can answer.
+// upstreamProbeTimeout is the default budget for the forwarding request.
+// The preliminary TCP dial has a separate deadline.
 const upstreamProbeTimeout = 8 * time.Second
 
 // upstreamProbeTarget normalizes a configured probe target for the upstream

@@ -58,8 +58,8 @@ export function CfScoreRankChart({ rows }: { rows: unknown }) {
     () => [...chartRows].filter(r => typeof r.score === 'number').sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10).reverse(),
     [chartRows],
   )
-  // All-equal scores make a bar chart of identical bars — latency is the only
-  // remaining differentiator worth plotting.
+  // If the plotted scores are all equal, switch to latency when at least two
+  // nodes have positive latency measurements.
   const scores = sorted.map(r => Number(r.score) || 0)
   const flat = scores.length > 1 && new Set(scores).size === 1
   const byLatency = useMemo(
@@ -92,7 +92,7 @@ export function CfScoreRankChart({ rows }: { rows: unknown }) {
   return <EChart option={option} height={Math.max(160, plotted.length * 26 + 40)} />
 }
 
-/** Whether the rank chart is ranking by latency instead of an all-100 score. */
+/** Whether the rank chart switches to latency because its score bars would all be equal. */
 export function rankChartIsLatency(rows: unknown) {
   const chartRows = safeRows<CloudflareResult>(rows)
   const scores = chartRows.filter(r => typeof r.score === 'number').sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 10).map(r => Number(r.score) || 0)

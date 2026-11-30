@@ -122,7 +122,7 @@ func TestSweepSkipsNodesWithFreshLiveTraffic(t *testing.T) {
 		t.Fatalf("stale node probed %d times, want 1", staleProbes.Load())
 	}
 
-	// A manual/full sweep must never skip: the operator asked for real numbers.
+	// A full sweep probes the fresh node instead of reusing its recent success.
 	m.probeAllNodes(time.Second)
 	if freshProbes.Load() != 1 {
 		t.Fatalf("full sweep skipped fresh node, probes=%d", freshProbes.Load())

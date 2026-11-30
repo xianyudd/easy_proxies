@@ -27,7 +27,8 @@ type PoolDialer interface {
 	DialContext(ctx context.Context, network, address string) (net.Conn, error)
 }
 
-// Router handles HTTP proxy requests with path-based region routing
+// Router handles HTTP proxy requests with region selection by Basic Auth
+// username suffix or an explicit legacy request-target prefix.
 type Router struct {
 	cfg        RouterConfig
 	pools      map[string]PoolDialer          // region -> dialer
@@ -62,7 +63,7 @@ func (r *Router) SetPool(region string, dialer PoolDialer) {
 	r.transports = make(map[PoolDialer]*http.Transport)
 }
 
-// SetGlobalPool sets the default pool for requests without region path
+// SetGlobalPool sets the fallback for requests with no matching regional pool.
 func (r *Router) SetGlobalPool(dialer PoolDialer) {
 	r.mu.Lock()
 	defer r.mu.Unlock()

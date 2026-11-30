@@ -47,8 +47,8 @@ func joinURL(base, elem string) string {
 	return base + "/" + strings.TrimLeft(elem, "/")
 }
 
-// LookupOutboundIP returns the apparent egress IP. If proxyURL is non-nil, the
-// request is made through that proxy. Secrets embedded in proxyURL are never logged.
+// LookupOutboundIP returns the apparent egress IP. A non-nil proxyURL overrides
+// the default HTTP transport's proxy selection.
 func LookupOutboundIP(ctx context.Context, endpoint string, proxyURL *url.URL, timeout time.Duration) (string, error) {
 	if endpoint == "" {
 		endpoint = "https://api.ipify.org?format=json"
@@ -64,8 +64,8 @@ func LookupOutboundIP(ctx context.Context, endpoint string, proxyURL *url.URL, t
 	return lookupOutboundIPWithClient(ctx, client, endpoint)
 }
 
-// LookupOutboundIPViaProxy is a convenience wrapper for a raw proxy URL string.
-// The proxy URL may include credentials; this function never logs or returns it.
+// LookupOutboundIPViaProxy accepts a proxy URL string, including credentials.
+// If url.Parse rejects the proxy URL, the returned error omits the input.
 func LookupOutboundIPViaProxy(ctx context.Context, endpoint, proxyRawURL string, timeout time.Duration) (string, error) {
 	var proxyURL *url.URL
 	if proxyRawURL != "" {

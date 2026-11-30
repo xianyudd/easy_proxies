@@ -34,7 +34,7 @@ const (
 	modeSequential = "sequential"
 	modeRandom     = "random"
 	modeBalance    = "balance"
-	// modeLatency prefers the lowest last_latency_ms among healthy members.
+	// modeLatency ranks eligible members by smoothed probe latency, with stickiness.
 	modeLatency = "latency"
 
 	// unknownLatencyMs deprioritizes members that have never been successfully probed.

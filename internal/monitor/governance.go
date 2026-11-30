@@ -38,7 +38,7 @@ func DefaultGovernance() GovernanceConfig {
 	}
 }
 
-// Normalize fills zeros with defaults when governance is enabled.
+// Normalize defaults nonpositive thresholds and durations without changing Enabled.
 func (g *GovernanceConfig) Normalize() {
 	if g == nil {
 		return
@@ -118,8 +118,9 @@ func splitHostPortLoose(hostport string) (string, string, error) {
 	return hostport, "", nil
 }
 
-// ClassifyGovernance returns a stable reason or empty if no structural rule hits.
-// Does NOT apply zombie counters (those need success/fail); only structural class.
+// ClassifyStructural returns the protocol or VLESS Reality isolation reason,
+// or an empty string if neither rule applies. Host quarantine and zombie bans
+// are evaluated separately.
 func (g GovernanceConfig) ClassifyStructural(protocol, rawURI string) string {
 	if !g.Enabled {
 		return ""

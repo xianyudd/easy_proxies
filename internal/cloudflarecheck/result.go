@@ -2,8 +2,8 @@ package cloudflarecheck
 
 import "time"
 
-// Result is a local Cloudflare compatibility score for one proxy target.
-// It is not Cloudflare Enterprise Bot Score.
+// Result holds probe observations and a locally computed Cloudflare compatibility
+// score for one proxy target, not a Cloudflare Enterprise Bot Score.
 type Result struct {
 	NodeName        string    `json:"node_name,omitempty"`
 	NodeTag         string    `json:"node_tag,omitempty"`

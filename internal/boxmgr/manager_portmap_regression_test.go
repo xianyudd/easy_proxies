@@ -61,12 +61,9 @@ func TestConfigListenPortsCoversAllNodePortsIncludingFreeProxy(t *testing.T) {
 	}
 }
 
-// TestReloadWithStalePortMapKeepsReassignedPort reproduces the app-side hot
-// reload contract: the caller hands ReloadWithPortMap a port map built from a
-// stale config copy (the app holds the original startup config, which never
-// learns about runtime reassignment). The manager must treat its own current
-// port table as authoritative so a moved port (30240->30241) survives the next
-// reload instead of reverting to 30240 and re-triggering the conflict.
+// TestReloadWithStalePortMapKeepsReassignedPort verifies that ReloadWithPortMap
+// prefers the manager's current port over an older caller-supplied mapping.
+// Otherwise, a reload would undo the reassignment and hit the same conflict.
 func TestReloadWithStalePortMapKeepsReassignedPort(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -148,10 +145,9 @@ func TestReloadWithStalePortMapKeepsReassignedPort(t *testing.T) {
 		t.Fatalf("CurrentPortMap after reassign = %d for %q, want %d", got[key], key, secondPort)
 	}
 
-	// Second reload simulates the app's hot-reload: fresh config (node has no
-	// port yet) plus a STALE map carrying the pre-move port. The manager must
-	// merge its current table (30241) over the stale entry (30240) and build
-	// with 30241, starting cleanly on the very first attempt.
+	// Reload a fresh config with no node port and a stale map carrying the
+	// pre-move port (30240). The manager's current port (30241) must win so
+	// the replacement starts on the first attempt.
 	captureFirst = true
 	box.reset()
 	freshCfg := &config.Config{
@@ -184,15 +180,9 @@ func TestReloadWithStalePortMapKeepsReassignedPort(t *testing.T) {
 	}
 }
 
-// TestReloadCycleWithDuplicateURIStopsColliding reproduces the deployment's
-// signature replay: two subscription entries with the same canonical URI (name
-// differs only in the fragment) collapse onto one port via NormalizeWithPortMap,
-// so the new sing-box config binds the same port twice, Start keeps failing,
-// and reassignment only moves one copy - the other stays on the port, the box
-// then listens on BOTH old and new ports, and the next reload repeats it.
-// After the fix the config must never contain duplicate listen ports, so the
-// reload builds once, starts immediately, and stays conflict-free on the next
-// round using the manager's current map.
+// TestReloadCycleWithDuplicateURIStopsColliding guards against duplicate binds
+// when entries differ only in their URI fragments. Each reload must compose them
+// into one runtime node, retain the preserved port, and start on the first attempt.
 func TestReloadCycleWithDuplicateURIStopsColliding(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -269,8 +259,8 @@ func TestReloadCycleWithDuplicateURIStopsColliding(t *testing.T) {
 	// two nodes on that port.
 	run("round1", map[string]uint16{key: base}, makeDupCfg())
 
-	// Round 2: the subscription manager's flow - fresh nodes, current map.
-	// Must also build once and keep distinct ports.
+	// Round 2: reload another fresh set with the manager's current map.
+	// The same single node and preserved port must survive.
 	run("round2", mgr.CurrentPortMap(), makeDupCfg())
 }
 

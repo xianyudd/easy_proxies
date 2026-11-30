@@ -305,8 +305,8 @@ func (m *Manager) Start(ctx context.Context) error {
 	return nil
 }
 
-// Reload gracefully switches to a new configuration.
-// For multi-port mode, we must stop the old instance first to release ports.
+// Reload switches to a new configuration while preserving the manager's local
+// source state. It attempts to close the old instance before starting the replacement.
 func (m *Manager) Reload(newCfg *config.Config) error {
 	m.commitMu.Lock()
 	defer m.commitMu.Unlock()
@@ -368,8 +368,8 @@ func (m *Manager) reloadCommitted(newCfg *config.Config) error {
 
 	m.logger.Infof("reloading with %d nodes", len(newCfg.Nodes))
 
-	// For multi-port mode, we must close old instance first to release ports
-	// This causes a brief interruption but avoids port conflicts
+	// Close the old instance first so its listener ports can be reused.
+	// A successful close interrupts traffic during the rebuild.
 	if oldBox != nil {
 		m.logger.Infof("stopping old instance to release ports...")
 		if err := oldBox.Close(); err != nil {
@@ -422,7 +422,7 @@ func (m *Manager) reloadCommitted(newCfg *config.Config) error {
 		var err error
 		instance, err = m.newBox(ctx, newCfg)
 		if err != nil {
-			// 启动上下文取消时不回滚（旧实例还在/进程在退出），直接返回。
+			// 此前已尝试关闭旧实例；若上下文已取消，则直接返回，不尝试重建旧实例。
 			if ctx.Err() != nil {
 				return fmt.Errorf("create new box: %w", err)
 			}

@@ -45,7 +45,8 @@ func lookupSharedState(tag string) (*sharedMemberState, bool) {
 	return v.(*sharedMemberState), true
 }
 
-// ResetSharedStateStore clears all shared state (used during config reload).
+// ResetSharedStateStore clears the member-state and dialer registries so a rebuild
+// does not reuse entries from the previous instance.
 func ResetSharedStateStore() {
 	sharedStateStore.Range(func(key, _ any) bool {
 		sharedStateStore.Delete(key)
@@ -65,8 +66,9 @@ func (s *sharedMemberState) entryHandle() *monitor.EntryHandle {
 	return s.entry.Load()
 }
 
-// recordFailure increments failure count and triggers blacklist if threshold reached.
-// Returns: (current failures, blacklisted, blacklist until time)
+// recordFailure increments the failure count and resets it if the threshold is
+// reached. It returns the count before any reset, whether this call triggered a
+// blacklist, and the new expiry (zero if no blacklist was triggered).
 func (s *sharedMemberState) recordFailure(cause error, threshold int, duration time.Duration) (int, bool, time.Time) {
 	s.mu.Lock()
 	s.failures++

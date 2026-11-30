@@ -1,7 +1,7 @@
 #!/bin/bash
 # Ensure config files exist as regular files before starting Docker containers.
-# Docker will create bind-mount targets as directories if they don't exist,
-# which breaks the application.
+# Compose can create missing host bind-mount sources as directories, but
+# the application expects files at those paths.
 
 # Fix config.yaml if it's a directory from a previous failed attempt
 if [ -d "config.yaml" ]; then

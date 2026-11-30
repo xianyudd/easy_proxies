@@ -107,9 +107,7 @@ func CloneLocalSourcesDraft(draft *LocalSourcesDraft) *LocalSourcesDraft {
 func NewLocalSourceID() string {
 	buf := make([]byte, 8)
 	if _, err := rand.Read(buf); err != nil {
-		// crypto/rand failing is unrecoverable; fall back to a timestamp-free
-		// constant so callers see an obviously invalid id rather than a
-		// colliding one. In practice rand.Read never fails on Linux.
+		// Do not fall back to an identifier that could collide with another source.
 		panic(fmt.Sprintf("generate local source id: %v", err))
 	}
 	return "ls-" + hex.EncodeToString(buf)
@@ -175,8 +173,8 @@ type LocalSourceParseResult struct {
 // Supported input: UTF-8 with optional BOM, CRLF or LF line endings, blank
 // lines, and lines whose first non-space character is '#'. Any invalid line,
 // unknown protocol, overlong line/body or member-cap overflow rejects the
-// whole import; errors carry the line number and a sanitized reason that
-// never echoes URI credentials.
+// whole import. Line errors include the original line number; error messages
+// never echo URI credentials.
 func ParseLocalSourceNodes(content string) (LocalSourceParseResult, error) {
 	if len(content) > MaxLocalSourceBodyBytes {
 		return LocalSourceParseResult{}, fmt.Errorf("local source content exceeds %d bytes (1 MiB)", MaxLocalSourceBodyBytes)

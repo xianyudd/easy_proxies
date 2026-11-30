@@ -3,7 +3,7 @@
 # Usage:
 #   scripts/upstream_relay_switch.sh              # EP -> socks5://127.0.0.1:17890
 #   scripts/upstream_relay_switch.sh gemini       # re-render relay from tag, restart relay, switch EP
-#   scripts/upstream_relay_switch.sh --no-restart # only write EP config
+#   scripts/upstream_relay_switch.sh --no-restart # skip the EP restart; a tag still restarts the relay
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

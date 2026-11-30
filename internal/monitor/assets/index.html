@@ -1375,7 +1375,6 @@
     </div>
   </div>
 
-  <!-- Settings Modal -->
   <!-- Node Edit Modal -->
   <div class="modal-overlay" id="nodeModalOverlay">
     <div class="modal">
@@ -1458,7 +1457,7 @@
     let trafficDataDown = [];
     let trafficTime = [];
 
-    // Resize observer for charts
+    // Resize initialized charts when the window size changes.
     window.addEventListener('resize', () => {
       regionChartInst && regionChartInst.resize();
       latencyChartInst && latencyChartInst.resize();

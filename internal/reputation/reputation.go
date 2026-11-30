@@ -31,7 +31,8 @@ type Result struct {
 	Error       string    `json:"error,omitempty"`
 }
 
-// NormalizeAliases keeps legacy and explicit boolean fields in sync.
+// NormalizeAliases sets both names in each legacy/explicit boolean pair to true
+// if either name was true.
 func (r *Result) NormalizeAliases() {
 	if r == nil {
 		return

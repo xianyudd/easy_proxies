@@ -567,7 +567,7 @@ PY
     log "WARN: sample script rc=$rc (continuing)"
   fi
 
-  # sleep remaining sample interval
+  # Wait a full interval after sampling; collection time is additional.
   sleep "$SAMPLE_SEC"
 done
 

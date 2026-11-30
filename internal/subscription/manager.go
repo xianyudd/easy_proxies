@@ -100,7 +100,7 @@ func New(cfg *config.Config, boxMgr *boxmgr.Manager, opts ...Option) *Manager {
 }
 
 // subscriptionProxyFunc routes subscription fetches through an explicit proxy when set.
-// Empty proxyURL falls back to HTTP(S)_PROXY env (same as before this fix).
+// A blank, unparseable, or incomplete URL falls back to http.ProxyFromEnvironment.
 func subscriptionProxyFunc(proxyURL string) func(*http.Request) (*url.URL, error) {
 	proxyURL = strings.TrimSpace(proxyURL)
 	if proxyURL == "" {
@@ -310,8 +310,8 @@ func (m *Manager) doRefresh() {
 
 	m.logger.Infof("starting subscription refresh")
 
-	// Capture the exact source set used by this fetch. The manager rejects it
-	// if settings changed while the network operation was in flight.
+	// Capture the subscription URLs used by this fetch. The commit rejects the
+	// result if the active URL list has changed in the meantime.
 	m.mu.RLock()
 	fetchCfg := *m.baseCfg
 	fetchCfg.Subscriptions = append([]string(nil), m.baseCfg.Subscriptions...)
@@ -488,7 +488,7 @@ func (m *Manager) fetchSubscriptions(cfg *config.Config) ([]config.NodeConfig, e
 
 // createNewConfig creates a new config with updated nodes while preserving other settings.
 func (m *Manager) createNewConfig(nodes []config.NodeConfig) *config.Config {
-	// Deep copy base config
+	// Copy the config struct; only the Nodes field is replaced.
 	newCfg := *m.baseCfg
 
 	// Assign port numbers to nodes in multi-port mode

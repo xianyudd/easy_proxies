@@ -564,9 +564,8 @@ def check_port_continuity(opener: urllib.request.OpenerDirector) -> None:
     first = min(ports)
     last = max(ports)
     missing = [port for port in range(first, last + 1) if port not in set(ports)]
-    # Port holes are allowed: the runtime deliberately skips occupied ports and
-    # preserves existing node port assignments across reloads to avoid churn.
-    # Stability here means no duplicate exposed ports and no lost nodes.
+    # Port holes are allowed: gaps are diagnostic only. When the snapshot
+    # includes ports, require one unique port per reported node.
     require(len(ports) == expected_total, f"port count does not match node total: ports={len(ports)} total={expected_total}")
     gap_note = f" gaps={missing}" if missing else " contiguous"
     print(f"ports: unique range {first}-{last} count={len(ports)}{gap_note}")

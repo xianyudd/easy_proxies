@@ -120,9 +120,7 @@ func TestRunOncePromotesAndKeepsOnQualityPass(t *testing.T) {
 		func() ListenAuth { return ListenAuth{Host: "127.0.0.1", Username: "u", Password: "p"} },
 		nil,
 	)
-	// Avoid long settle in test by calling internal path with short sleep? RunOnce sleeps 5s.
-	// Override: temporarily acceptable for correctness; reduce sleep for tests via env?
-	// For unit speed, set a test hook - add settleWait field.
+	// The fake reload needs no settle time before the quality check.
 	svc.settleWait = 0
 	svc.startupWait = 0
 	if err := svc.RunOnce(context.Background()); err != nil {
@@ -246,7 +244,7 @@ func TestRunOnceInheritsFreeRegionWithoutQuality(t *testing.T) {
 	if err := svc.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	// without quality and without port after create fake, still sets region from candidate
+	// With a port assigned by the fake but no quality checker, the region comes from the candidate.
 	if len(nodes.regions) != 1 {
 		t.Fatalf("regions=%#v", nodes.regions)
 	}

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Fix bind-mount directory issue and ownership, then start easy_proxies
+# Handle mis-mounted config files and attempt to set ownership before dropping privileges.
 
 OVERRIDE_CONFIG=false
 CONFIG_PATH="/etc/easy_proxies/config.yaml"
