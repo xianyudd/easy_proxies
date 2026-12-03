@@ -1,0 +1,43 @@
+name: Go CI
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go-checks:
+    name: Go checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      GOFLAGS: -mod=readonly
+
+    steps:
+      - name: Fetch the revision under test
+        env:
+          REPOSITORY: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
+          REVISION: ${{ github.sha }}
+        run: |
+          git init -q
+          git fetch --no-tags --depth=1 "$SERVER/$REPOSITORY.git" "$REVISION"
+          git switch --detach FETCH_HEAD
+
+      - name: Set up Go
+        run: |
+          version=$(grep -Po '^go \K[0-9]+\.[0-9]+\.[0-9]+$' go.mod)
+          export GOTOOLCHAIN="go$version"
+          go version
+          printf 'GOTOOLCHAIN=%s\n' "$GOTOOLCHAIN" >> "$GITHUB_ENV"
+
+      - name: Unit and race tests
+        run: go test -short -race ./...
+
+      - name: Production build-tag tests
+        env:
+          CGO_ENABLED: '0'
+        run: go test -short -tags 'with_utls with_quic with_grpc with_wireguard with_gvisor with_clash_api' ./...
