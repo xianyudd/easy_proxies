@@ -841,15 +841,33 @@ func callWithBoxNew(fn func() (*box.Box, error)) (instance *box.Box, err error) 
 	return fn()
 }
 
-// newBoxRecover wraps box.New with the panic-to-error guard.
-func newBoxRecover(opts box.Options) (*box.Box, error) {
-	return callWithBoxNew(func() (*box.Box, error) { return box.New(opts) })
+type managedBox struct {
+	*box.Box
+	cancel context.CancelFunc
+}
+
+func (b *managedBox) Close() error {
+	b.cancel()
+	return b.Box.Close()
+}
+
+// Give each build attempt its own lifetime. A failed constructor might have
+// already started workers, even though it returns no box to close.
+func newBoxRecover(opts box.Options) (*managedBox, error) {
+	ctx, cancel := context.WithCancel(opts.Context)
+	opts.Context = ctx
+	instance, err := callWithBoxNew(func() (*box.Box, error) { return box.New(opts) })
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	return &managedBox{Box: instance, cancel: cancel}, nil
 }
 
 // createBox builds a sing-box instance from config.
 // It retries automatically when individual outbounds fail sing-box validation,
 // removing the offending outbound each time.
-func (m *Manager) createBox(ctx context.Context, cfg *config.Config) (*box.Box, error) {
+func (m *Manager) createBox(ctx context.Context, cfg *config.Config) (*managedBox, error) {
 	if cfg == nil {
 		return nil, errors.New("config is nil")
 	}

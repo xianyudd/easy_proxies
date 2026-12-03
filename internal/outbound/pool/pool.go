@@ -5,7 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log"
-	"math/rand"
+	"math/rand/v2"
 	"net"
 	"strings"
 	"sync"
@@ -97,8 +97,6 @@ type poolOutbound struct {
 	members        []*memberState
 	mu             sync.Mutex
 	rrCounter      atomic.Uint32
-	rng            *rand.Rand
-	rngMu          sync.Mutex // protects rng for random mode
 	monitor        *monitor.Manager
 	candidatesPool sync.Pool
 	// stickyTag is the last selected member for latency/balance modes.
@@ -124,7 +122,6 @@ func newPool(ctx context.Context, _ adapter.Router, logger singlog.ContextLogger
 		manager: manager,
 		options: normalized,
 		mode:    normalized.Mode,
-		rng:     rand.New(rand.NewSource(time.Now().UnixNano())),
 		monitor: monitorMgr,
 		candidatesPool: sync.Pool{
 			New: func() any {
@@ -289,6 +286,9 @@ func (p *poolOutbound) initializeMembersLocked() error {
 
 // probeAllMembersOnStartup performs initial health checks on all members
 func (p *poolOutbound) probeAllMembersOnStartup() {
+	if p.ctx.Err() != nil {
+		return
+	}
 	destination, ok := p.monitor.DestinationForProbe()
 	if !ok {
 		p.logger.Warn("probe target not configured, skipping initial health check")
@@ -323,7 +323,11 @@ func (p *poolOutbound) probeAllMembersOnStartup() {
 	sem := make(chan struct{}, maxWorkers)
 
 	for _, member := range members {
-		sem <- struct{}{} // acquire worker slot
+		select {
+		case <-p.ctx.Done():
+			return
+		case sem <- struct{}{}:
+		}
 		go func(m *memberState) {
 			defer func() { <-sem }() // release worker slot
 
@@ -352,8 +356,17 @@ func (p *poolOutbound) probeAllMembersOnStartup() {
 	availableCount := 0
 	failedCount := 0
 	stageDial, stageHTTP := 0, 0
-	for i := 0; i < len(members); i++ {
-		res := <-results
+	for range members {
+		var res probeResult
+		select {
+		case <-p.ctx.Done():
+			return
+		case res = <-results:
+		}
+		// The result and cancellation may both be ready after a reload.
+		if p.ctx.Err() != nil {
+			return
+		}
 		if res.err != nil {
 			p.logger.Warn("initial probe failed for ", res.member.tag, ": ", res.err)
 			failedCount++
@@ -539,10 +552,7 @@ func (p *poolOutbound) selectMember(candidates []*memberState) *memberState {
 	}
 	switch p.mode {
 	case modeRandom:
-		p.rngMu.Lock()
-		idx := p.rng.Intn(len(candidates))
-		p.rngMu.Unlock()
-		return candidates[idx]
+		return candidates[rand.IntN(len(candidates))]
 	case modeLatency:
 		// Lowest EWMA latency wins; stick to previous member within a margin.
 		return p.selectByScore(candidates, false)

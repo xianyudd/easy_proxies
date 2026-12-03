@@ -544,6 +544,34 @@ func nodeScheme(rawURI string) string {
 }
 
 func buildNodeOutbound(tag, rawURI string, skipCertVerify bool) (option.Outbound, error) {
+	outbound, err := parseNodeOutbound(tag, rawURI, skipCertVerify)
+	if err != nil {
+		return option.Outbound{}, err
+	}
+	if tls, ok := outbound.Options.(option.OutboundTLSOptionsWrapper); ok {
+		if err := validateUTLSFingerprint(tls.TakeOutboundTLSOptions()); err != nil {
+			return option.Outbound{}, err
+		}
+	}
+	return outbound, nil
+}
+
+func validateUTLSFingerprint(tls *option.OutboundTLSOptions) error {
+	if tls == nil || !tls.Enabled || tls.UTLS == nil || !tls.UTLS.Enabled {
+		return nil
+	}
+	// Match uTLSClientHelloID in the pinned sing-box version. No TLS client is
+	// created here, and rejected input must not be copied into logs.
+	switch tls.UTLS.Fingerprint {
+	case "", "chrome", "chrome_psk", "chrome_psk_shuffle", "chrome_padding_psk_shuffle", "chrome_pq", "chrome_pq_psk",
+		"firefox", "edge", "safari", "360", "qq", "ios", "android", "random", "randomized":
+		return nil
+	default:
+		return errors.New("unsupported uTLS fingerprint")
+	}
+}
+
+func parseNodeOutbound(tag, rawURI string, skipCertVerify bool) (option.Outbound, error) {
 	parsed, err := url.Parse(rawURI)
 	if err != nil {
 		normalizedURI, normalized := normalizeHysteria2PortHoppingURI(rawURI)

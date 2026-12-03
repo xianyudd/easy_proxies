@@ -4,15 +4,63 @@ import (
 	"context"
 	"errors"
 	"net"
+	"sync"
 	"testing"
 	"time"
 
 	"easy_proxies/internal/monitor"
 
+	"github.com/sagernet/sing-box/adapter"
 	"github.com/sagernet/sing-box/adapter/outbound"
+	"github.com/sagernet/sing-box/log"
 	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
+	"github.com/sagernet/sing/service"
 )
+
+// Construction only needs the manager to be present in the context.
+type poolConstructorTestManager struct{ adapter.OutboundManager }
+
+func TestSelectMemberRandomConcurrent(t *testing.T) {
+	const tag = "test-random-selection"
+	t.Cleanup(func() { dialerRegistry.Delete(tag) })
+	ctx := service.ContextWith[adapter.OutboundManager](context.Background(), poolConstructorTestManager{})
+	out, err := newPool(ctx, nil, log.NewNOPFactory().Logger(), tag, Options{
+		Mode: modeRandom, Members: []string{"a", "b", "c"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := out.(*poolOutbound)
+	candidates := []*memberState{{tag: "a"}, {tag: "b"}, {tag: "c"}}
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for range 100 {
+				got := p.selectMember(candidates)
+				if got != candidates[0] && got != candidates[1] && got != candidates[2] {
+					t.Errorf("random selection returned a non-candidate: %v", got)
+					return
+				}
+			}
+		})
+	}
+	wg.Wait()
+}
+
+func BenchmarkNewSingleMemberPool(b *testing.B) {
+	const tag = "benchmark-single-member"
+	b.Cleanup(func() { dialerRegistry.Delete(tag) })
+	ctx := service.ContextWith[adapter.OutboundManager](context.Background(), poolConstructorTestManager{})
+	logger := log.NewNOPFactory().Logger()
+	options := Options{Mode: modeSequential, Members: []string{"node"}, Metadata: map[string]MemberMeta{"node": {}}}
+	b.ReportAllocs()
+	for b.Loop() {
+		if _, err := newPool(ctx, nil, logger, tag, options); err != nil {
+			b.Fatal(err)
+		}
+	}
+}
 
 type testOutbound struct {
 	outbound.Adapter
@@ -30,6 +78,55 @@ func (t testOutbound) DialContext(context.Context, string, M.Socksaddr) (net.Con
 
 func (t testOutbound) ListenPacket(context.Context, M.Socksaddr) (net.PacketConn, error) {
 	return nil, nil
+}
+
+type cancelProbeOutbound struct {
+	*testOutbound
+	started chan struct{}
+}
+
+func (o *cancelProbeOutbound) DialContext(ctx context.Context, _ string, _ M.Socksaddr) (net.Conn, error) {
+	close(o.started)
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+func TestCanceledStartupProbeKeepsNodeHealth(t *testing.T) {
+	mgr, err := monitor.NewManager(monitor.Config{ProbeTarget: "http://127.0.0.1/generate_204"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := mgr.Register(monitor.NodeInfo{Tag: "healthy"})
+	entry.MarkInitialCheckDone(true)
+	out := &cancelProbeOutbound{
+		testOutbound: newTestOutbound("healthy", []string{N.NetworkTCP}),
+		started:      make(chan struct{}),
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	p := &poolOutbound{
+		ctx: ctx, monitor: mgr, logger: log.NewNOPFactory().Logger(),
+		members: []*memberState{{tag: "healthy", outbound: out, entry: entry}},
+	}
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		p.probeAllMembersOnStartup()
+	}()
+	select {
+	case <-out.started:
+		cancel()
+	case <-time.After(time.Second):
+		t.Fatal("probe did not start")
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("probe did not finish after instance cancellation")
+	}
+	if got := entry.Snapshot(); !got.Available || got.LastError != "" {
+		t.Fatalf("canceled probe changed node health: %+v", got)
+	}
 }
 
 func TestAvailableMembersLockedExcludesCheckedUnavailableNodes(t *testing.T) {
