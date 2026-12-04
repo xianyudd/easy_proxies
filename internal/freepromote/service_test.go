@@ -60,6 +60,12 @@ func (f *fakeNodes) TriggerReload(ctx context.Context) error {
 	return nil
 }
 
+func (f *fakeNodes) reloadCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.reloads
+}
+
 func (f *fakeNodes) UpdateNodeRegion(ctx context.Context, name, region, country string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -142,7 +148,7 @@ func TestRunOncePromotesAndKeepsOnQualityPass(t *testing.T) {
 	if !found {
 		t.Fatalf("promoted node missing: %#v", list)
 	}
-	if nodes.reloads < 1 {
+	if nodes.reloadCount() < 1 {
 		t.Fatal("expected reload")
 	}
 }
@@ -285,8 +291,8 @@ func TestStartStaysAliveAndPromotesAfterConfigEnabled(t *testing.T) {
 	defer cancel()
 	svc.Start(ctx)
 	time.Sleep(25 * time.Millisecond)
-	if nodes.reloads != 0 {
-		t.Fatalf("reload while disabled=%d", nodes.reloads)
+	if got := nodes.reloadCount(); got != 0 {
+		t.Fatalf("reload while disabled=%d", got)
 	}
 
 	cfgMu.Lock()
@@ -295,7 +301,7 @@ func TestStartStaysAliveAndPromotesAfterConfigEnabled(t *testing.T) {
 
 	eventually(t, 500*time.Millisecond, func() bool {
 		list, _ := nodes.ListConfigNodes(context.Background())
-		return nodes.reloads == 1 && CountPromoted(list, "free-promoted-") == 1
+		return nodes.reloadCount() == 1 && CountPromoted(list, "free-promoted-") == 1
 	})
 }
 
@@ -335,7 +341,7 @@ func TestStartIsIdempotentWhileWaitingDisabled(t *testing.T) {
 	cfgMu.Unlock()
 
 	eventually(t, 500*time.Millisecond, func() bool {
-		return nodes.reloads == 1
+		return nodes.reloadCount() == 1
 	})
 }
 
@@ -369,8 +375,8 @@ func TestRunOncePostValidateDemotesWithoutCloudflareRequirement(t *testing.T) {
 			t.Fatalf("expected post-validate demotion, still have %#v", n)
 		}
 	}
-	if nodes.reloads != 2 {
-		t.Fatalf("reloads=%d want promote+batch-demote", nodes.reloads)
+	if got := nodes.reloadCount(); got != 2 {
+		t.Fatalf("reloads=%d want promote+batch-demote", got)
 	}
 }
 
@@ -400,8 +406,8 @@ func TestRunOnceSkipsCooledDownCandidate(t *testing.T) {
 	if err := svc.RunOnce(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if nodes.reloads != 2 {
-		t.Fatalf("reloads=%d want second run skipped by cooldown", nodes.reloads)
+	if got := nodes.reloadCount(); got != 2 {
+		t.Fatalf("reloads=%d want second run skipped by cooldown", got)
 	}
 }
 

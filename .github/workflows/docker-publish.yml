@@ -1,61 +1,71 @@
-name: Build and Push Docker Image
+name: Publish Verified Docker Image
 
 on:
-  push:
-    branches: [main, master]
-    tags: ['v*']
-  pull_request:
-    branches: [main, master]
   workflow_dispatch:
+    inputs:
+      commit:
+        description: Full SHA of the main commit selected for release
+        required: true
+        type: string
 
-env:
-  REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: docker-publish
+  cancel-in-progress: false
 
 jobs:
-  build-and-push:
+  publish:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-
+    timeout-minutes: 45
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - name: Fetch the approved main revision
+        env:
+          REPOSITORY: ${{ github.repository }}
+          SERVER: ${{ github.server_url }}
+          REVISION: ${{ github.sha }}
+          APPROVED: ${{ github.event.inputs.commit }}
+        run: |
+          if [[ "$APPROVED" != "$REVISION" ]]; then
+            printf 'Approved SHA does not match the selected main revision\n' >&2
+            exit 1
+          fi
+          git init -q
+          git fetch --no-tags --depth=1 "$SERVER/$REPOSITORY.git" "$REVISION"
+          git switch --detach FETCH_HEAD
+          name="ghcr.io/${REPOSITORY,,}"
+          printf 'RELEASE_REF=%s:sha-%s-%s-%s\n' "$name" "$REVISION" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
 
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
-      - name: Log in to Container Registry
-        if: github.event_name != 'pull_request'
-        uses: docker/login-action@v3
+      - name: Set up ARM64 emulation
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
         with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          platforms: arm64
 
-      - name: Extract metadata
-        id: meta
-        uses: docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=raw,value=latest,enable={{is_default_branch}}
+      - name: Build and boot both candidates
+        run: |
+          for arch in amd64 arm64; do
+            image="${RELEASE_REF}-$arch"
+            docker buildx build --platform "linux/$arch" --label "org.opencontainers.image.revision=$GITHUB_SHA" --load -t "$image" .
+            bash scripts/check_candidate_image.sh "$image"
+          done
 
-      - name: Build and push Docker image
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+      - name: Publish the tested images without rebuilding
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for arch in amd64 arm64; do
+            docker push "${RELEASE_REF}-$arch"
+          done
+          docker buildx imagetools create --tag "$RELEASE_REF" "${RELEASE_REF}-amd64" "${RELEASE_REF}-arm64"
+          manifest=$(docker buildx imagetools inspect "$RELEASE_REF")
+          digest=$(awk '/^Digest:/ {print $2; exit}' <<< "$manifest")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf 'Commit: `%s`\n\nImage: `%s@%s`\n' "$GITHUB_SHA" "${RELEASE_REF%:*}" "$digest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Remove registry credentials
+        if: always()
+        run: docker logout ghcr.io

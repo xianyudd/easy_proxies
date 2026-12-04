@@ -67,7 +67,7 @@ Service:
   service:start | start                 Start active profile in background
   service:stop | stop                   Stop only active profile process
   service:restart | restart             Restart active profile
-  container:deploy [--skip-test|--full] Build/test and replace Quadlet main container image
+  container:deploy --help              Show verified bind-mounted binary deployment and recovery options
   service:status | status               Show process, WebUI, ports, nodes
   service:build                         Build local binary for active profile
 
@@ -508,11 +508,26 @@ build_service() {
 }
 
 write_isolated_config() {
-  local source_config="${SOURCE_CONFIG:-$ROOT_DIR/config.yaml}"
+  local source_config="${SOURCE_CONFIG:-}"
   local cache_dir="/tmp/.cache/easy-proxies-isolated"
   local management_password_json
+  local refresh=false probe='http://127.0.0.1:1/' subscriptions='' sources=''
+  local nodes=$'\n  - name: isolated-fixture\n    uri: socks5://127.0.0.1:1'
+  local nodes_file=''
+  if [ -n "$source_config" ]; then
+    if [ ! -r "$source_config" ]; then
+      printf '[ERROR] SOURCE_CONFIG is not readable\n' >&2
+      return 1
+    fi
+    refresh=true
+    probe='http://cp.cloudflare.com/generate_204'
+    nodes=' []'
+    nodes_file='nodes_file: /tmp/easy_proxies_isolated_nodes.txt'
+    subscriptions="$(awk '/^subscriptions:/ {copying=1; next} /^[^[:space:]]/ {copying=0} copying && /^[[:space:]]*-/ {print}' "$source_config")"
+    sources="$(awk '/^free_proxy_sources:/ {copying=1; next} /^[^[:space:]]/ {copying=0} copying {print}' "$source_config")"
+    mkdir -p "$cache_dir"
+  fi
   management_password_json="$(python3 -c 'import json,sys; print(json.dumps(sys.argv[1]))' "$WEBUI_PASSWORD")"
-  mkdir -p "$cache_dir"
   cat >"$CONFIG_FILE" <<EOF
 mode: hybrid
 listener:
@@ -537,10 +552,10 @@ management:
   enabled: true
   listen: 127.0.0.1:19093
   clash_api_listen: 127.0.0.1:19094
-  probe_target: http://cp.cloudflare.com/generate_204
+  probe_target: $probe
   password: $management_password_json
 subscription_refresh:
-  enabled: true
+  enabled: $refresh
   interval: 1h0m0s
   timeout: 30s
   health_check_timeout: 1m0s
@@ -569,16 +584,12 @@ log:
   max_backups: 2
   max_age: 3
   compress: false
-nodes: []
-nodes_file: /tmp/easy_proxies_isolated_nodes.txt
+nodes:$nodes
+$nodes_file
 subscriptions:
-$(awk '
-  /^subscriptions:/ {in_sub=1; next}
-  in_sub && /^[^[:space:]]/ {in_sub=0}
-  in_sub && /^[[:space:]]*-/ {print $0}
-' "$source_config" 2>/dev/null || true)
+$subscriptions
 free_proxy_cache:
-  enabled: true
+  enabled: $refresh
   path: $cache_dir/free-proxies.txt
   refresh_on_start: false
   auto_reload: true
@@ -586,7 +597,7 @@ free_proxy_cache:
   max_age: 6h
 free_proxy_max_nodes: 0
 free_proxy_filter:
-  enabled: true
+  enabled: $refresh
   min_tier: http_basic
   workers: 200
   timeout: 2s
@@ -596,18 +607,14 @@ free_proxy_filter:
     http: http://cp.cloudflare.com/generate_204
     https: https://example.com/
 free_proxy_sources:
-$(awk '
-  /^free_proxy_sources:/ {in_src=1; next}
-  in_src && /^[^[:space:]]/ {in_src=0}
-  in_src {print $0}
-' "$source_config" 2>/dev/null || true)
+$sources
 external_ip: ""
 log_level: info
 skip_cert_verify: false
 upstream_proxy: ""
 EOF
-  if ! grep -q '^[[:space:]]*-' "$CONFIG_FILE"; then
-    echo "[WARN] no subscriptions/free sources copied from $source_config"
+  if [ -n "$source_config" ] && [ -z "$subscriptions" ] && [ -z "$sources" ]; then
+    echo '[WARN] no subscriptions or free sources found in SOURCE_CONFIG'
   fi
   echo "[OK] wrote isolated config: $CONFIG_FILE"
 }

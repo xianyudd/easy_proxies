@@ -431,7 +431,7 @@ go test ./...
 
 ### React WebUI
 
-The Vite, React, and TypeScript frontend lives in `web/`. After installing its dependencies, start the Vite development server with `./epctl.sh web:dev`. Vite proxies `/api` requests to the running management API at `http://127.0.0.1:9091`.
+The Vite, React, and TypeScript frontend lives in `web/`. `./epctl.sh web:dev` starts without an API proxy. To work with an isolated backend listening on port 19093, use `EP_DEV_API_URL=http://127.0.0.1:19093 ./epctl.sh web:dev`. The proxy accepts only explicit IPv4 loopback ports other than 9091. See [delivery and recovery](docs/delivery.md).
 
 ```bash
 pnpm --dir web install --frozen-lockfile

@@ -195,7 +195,7 @@ curl -x http://<USERNAME>:<PASSWORD>@127.0.0.1:24000 http://cp.cloudflare.com/ge
 说明：
 
 - `service:status` 会显示 WebUI、监听端口、节点统计和地区分布
-- `web:dev` 会启动 React WebUI 的 Vite 开发服务器
+- `web:dev` 默认不转发 API。需要联调时，用 `EP_DEV_API_URL=http://127.0.0.1:19093 ./epctl.sh web:dev` 指向已启动的隔离后端；不要在开发环境加载生产配置或节点。
 - `web:typecheck` / `web:build` 用于前端类型检查和构建
 - `proxy:test <region>` 会测试 Android 无认证地区端口，并带重试
 - `proxy:regions` 会显示地区和端口映射

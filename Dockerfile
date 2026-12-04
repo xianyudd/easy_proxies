@@ -1,11 +1,25 @@
+FROM --platform=$BUILDPLATFORM node:22.20.0-bookworm-slim AS web-builder
+WORKDIR /src/web
+RUN corepack enable
+COPY web/package.json web/pnpm-lock.yaml web/.npmrc ./
+RUN pnpm install --frozen-lockfile
+COPY web/index.html web/tsconfig.json web/vite.config.ts ./
+COPY web/src ./src
+COPY web/public ./public
+COPY web/tests ./tests
+RUN node --test tests/*.test.mjs && pnpm build
+
 FROM --platform=$BUILDPLATFORM golang:1.26.10 AS builder
 ARG TARGETARCH
 WORKDIR /src
 COPY go.mod go.sum ./
 ARG GOPROXY=https://proxy.golang.org,direct
 RUN go env -w GOPROXY=${GOPROXY} && go mod download
-COPY . .
-RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -tags "with_utls with_quic with_grpc with_wireguard with_gvisor with_clash_api" -o easy_proxies ./cmd/easy_proxies
+COPY cmd ./cmd
+COPY internal ./internal
+COPY --from=web-builder /src/internal/monitor/assets/dist ./internal/monitor/assets/dist
+RUN test -s internal/monitor/assets/dist/index.html \
+    && CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH} go build -mod=readonly -tags "with_utls with_quic with_grpc with_wireguard with_gvisor with_clash_api" -o easy_proxies ./cmd/easy_proxies
 
 FROM debian:bookworm-slim AS runtime
 RUN apt-get update \
