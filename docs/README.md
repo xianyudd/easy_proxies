@@ -13,6 +13,7 @@
 | [IP_REPUTATION.md](../IP_REPUTATION.md) | IP 信誉检查 |
 | [TypeScript SDK](../sdk/typescript/README.md) / [Python SDK](../sdk/python/README.md) | 安装、鉴权和 API 示例 |
 | [WebUI 开发](../README_ZH.md#开发验证) | 前端开发代理、构建与嵌入 |
+| [交付与故障恢复](delivery.md) | PR 验证、正式发布、部署、回滚与资源回收 |
 
 ## 设计与验证
 

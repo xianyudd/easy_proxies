@@ -309,10 +309,33 @@ fi
     assert "service process started but control plane is not ready" in result.stdout + result.stderr
 
 
+def test_write_isolated_config_does_not_import_default_config():
+    script = f"""
+set -euo pipefail
+sandbox=$(mktemp -d)
+trap 'rm -rf -- "$sandbox"' EXIT
+EPCTL_LIB_ONLY=1 EP_PROFILE=isolated CONFIG_FILE="$sandbox/isolated.yaml" WEBUI_PASSWORD=fixture
+unset SOURCE_CONFIG
+source {shell_quote(str(EPCTL))}
+ROOT_DIR="$sandbox"
+printf '%s\\n' 'subscriptions:' '  - https://example.test/do-not-import' > "$ROOT_DIR/config.yaml"
+write_isolated_config
+if grep -Fq 'do-not-import' "$CONFIG_FILE"; then
+  printf '%s\\n' 'default production source was copied' >&2
+  exit 1
+fi
+grep -Fq 'socks5://127.0.0.1:1' "$CONFIG_FILE"
+grep -Fq 'probe_target: http://127.0.0.1:1/' "$CONFIG_FILE"
+"""
+    result = run_bash(script)
+    assert result.returncode == 0, result.stderr + result.stdout
+
+
 def test_write_isolated_config_copies_sources_without_duplicate_top_level_keys():
     script = f"""
 set -euo pipefail
 tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
 source_cfg="$tmp/source.yaml"
 isolated_cfg="$tmp/isolated.yaml"
 cat >"$source_cfg" <<'YAML'
@@ -334,7 +357,7 @@ SOURCE_CONFIG="$source_cfg"
 CONFIG_FILE="$isolated_cfg"
 WEBUI_PASSWORD="ep123"
 source {shell_quote(str(EPCTL))}
-write_isolated_config >/tmp/epctl-write-isolated.out
+write_isolated_config >"$tmp/write-isolated.out"
 python3 - "$isolated_cfg" <<'PY'
 import sys
 from pathlib import Path

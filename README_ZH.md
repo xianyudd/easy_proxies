@@ -240,7 +240,7 @@ curl -x http://user-jp:pass@127.0.0.1:1221 http://example.com
 go test ./...
 ```
 
-React WebUI 位于 `web/`，使用 Vite、React 和 TypeScript。安装依赖后可用 `./epctl.sh web:dev` 启动开发服务器；Vite 会将 `/api` 转发到正在运行的 `http://127.0.0.1:9091` 管理端。
+React WebUI 位于 `web/`，使用 Vite、React 和 TypeScript。`./epctl.sh web:dev` 默认不转发 API。确需联调时，先启动使用独立端口和合成数据的后端，例如 `EP_DEV_API_URL=http://127.0.0.1:19093 ./epctl.sh web:dev` 显式连接已启动的隔离实例。代理只接受明确指定的 IPv4 回环地址和端口，拒绝 `9091`。发布及回滚见[交付与恢复说明](docs/delivery.md)。
 
 ```bash
 pnpm --dir web install --frozen-lockfile

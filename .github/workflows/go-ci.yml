@@ -8,11 +8,15 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: go-ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   go-checks:
     name: Go checks
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 35
     env:
       GOFLAGS: -mod=readonly
 
@@ -41,3 +45,21 @@ jobs:
         env:
           CGO_ENABLED: '0'
         run: go test -short -tags 'with_utls with_quic with_grpc with_wireguard with_gvisor with_clash_api' ./...
+
+      - name: Delivery and rollback regressions
+        run: |
+          python3 -B -m unittest scripts.tests.test_delivery_workflow scripts.tests.test_deploy_main_container
+          python3 -B - <<'PY'
+          from scripts.tests import test_epctl_behavior as tests
+
+          tests.test_write_isolated_config_does_not_import_default_config()
+          tests.test_write_isolated_config_copies_sources_without_duplicate_top_level_keys()
+          PY
+
+      - name: Build and boot an isolated candidate
+        env:
+          IMAGE: easy-proxies-ci:${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          trap 'docker image rm "$IMAGE" >/dev/null 2>&1 || true' EXIT
+          docker buildx build --load -t "$IMAGE" .
+          bash scripts/check_candidate_image.sh "$IMAGE"
